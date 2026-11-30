@@ -13,7 +13,6 @@ const isGuru = (req, res, next) => {
   });
 };
 
-// Pertahankan proteksi role untuk route guru yang akan ditambahkan pada sprint berikutnya.
 router.use(verifyToken);
 router.use(isGuru);
 
