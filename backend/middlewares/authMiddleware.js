@@ -15,9 +15,8 @@ const verifyToken = (req, res, next) => {
   const token = authHeader.split(" ")[1];
 
   try {
-    // lakukan decoded untuk mendapatkan data payload (id_user dan role)
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded; // simpan data user ke object request agar bisa dibaca oleh rute selanjutnya
+    req.user = decoded;
     next();
   } catch (err) {
     return res.status(403).json({
