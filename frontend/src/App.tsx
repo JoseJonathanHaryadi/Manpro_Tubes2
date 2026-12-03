@@ -9,22 +9,22 @@ import {
 } from "react-router-dom";
 import Login from "@/pages/Login";
 import Sidebar from "@/components/sidebar";
-import MainPage from "@/pages/MainPages";
-import Jadwal from "@/pages/Jadwal";
+// import MainPage from "@/pages/MainPages";
+// import Jadwal from "@/pages/Jadwal";
 import Register from "@/pages/Register";
-import Kelas from "./pages/Kelas";
-import RiwayatKelas from "./pages/RiwayatKelas";
-import DashboardPage from "./pages/guru/DashboardPage";
-import KetersediaanPage from "./pages/guru/KetersediaanPage";
+// import Kelas from "./pages/Kelas";
+// import RiwayatKelas from "./pages/RiwayatKelas";
+// import DashboardPage from "./pages/guru/DashboardPage";
+// import KetersediaanPage from "./pages/guru/KetersediaanPage";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminLogin from "./pages/admin/AdminLogin";
-import ManajemenMurid from "./pages/admin/ManajemenMurid";
-import ManajemenGuru from "./pages/admin/ManajemenGuru";
+// import ManajemenMurid from "./pages/admin/ManajemenMurid";
+// import ManajemenGuru from "./pages/admin/ManajemenGuru";
 import { getRoleFromToken } from "@/lib/utils";
 import ManajemenPelajaran from "./pages/admin/ManajemenPelajaran";
-import ManajemenKalender from "./pages/guru/ManajemenKalender";
-import DaftarBooking from "./pages/guru/DaftarBooking";
+// import ManajemenKalender from "./pages/guru/ManajemenKalender";
+// import DaftarBooking from "./pages/guru/DaftarBooking";
 
 const DashboardLayout = () => {
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
@@ -123,31 +123,31 @@ function App() {
 
           {/* murid akses route */}
           <Route element={<MuridRoute />}>
-            <Route path="/MainPage" element={<MainPage />} />
+            {/* <Route path="/MainPage" element={<MainPage />} />
             <Route path="/jadwal" element={<Jadwal />} />
             <Route path="/cari-kelas" element={<Kelas />} />
-            <Route path="/riwayat-kelas" element={<RiwayatKelas />} />
+            <Route path="/riwayat-kelas" element={<RiwayatKelas />} /> */}
           </Route>
 
           {/* guru akses route */}
           <Route element={<TeacherRoute />}>
-            <Route path="/guru" element={<DashboardPage />} />
+            {/* <Route path="/guru" element={<DashboardPage />} /> */}
             <Route
               path="/guru/ketersediaan-jadwal"
-              element={<KetersediaanPage />}
+              // element={<KetersediaanPage />}
             />
             <Route
               path="/guru/manajemen-kalender"
-              element={<ManajemenKalender />}
+              // element={<ManajemenKalender />}
             />
-            <Route path="/guru/daftar-booking" element={<DaftarBooking />} />
+            {/* <Route path="/guru/daftar-booking" element={<DaftarBooking />} /> */}
           </Route>
 
           {/* admin akses route */}
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminDashboard />} />
-            <Route path="/admin/manajemen-murid" element={<ManajemenMurid />} />
-            <Route path="/admin/manajemen-guru" element={<ManajemenGuru />} />
+            {/* <Route path="/admin/manajemen-murid" element={<ManajemenMurid />} /> */}
+            {/* <Route path="/admin/manajemen-guru" element={<ManajemenGuru />} /> */}
             <Route
               path="/admin/manajemen-pelajaran"
               element={<ManajemenPelajaran />}
