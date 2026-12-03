@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS mata_pelajaran (
     id_pendidikan INT,
     nama VARCHAR(100) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    Foreign Key (id_pendidikan) REFERENCES tingkat_pendidikan(id_pendidikan)
 );
 
 CREATE TABLE IF NOT EXISTS tingkat_pendidikan (
@@ -47,24 +48,6 @@ CREATE TABLE IF NOT EXISTS tingkat_pendidikan (
     UNIQUE KEY uq_pendidikan (jenjang, tingkat)
 );
 
-SET @fk_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.KEY_COLUMN_USAGE
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'mata_pelajaran'
-      AND COLUMN_NAME = 'id_pendidikan'
-      AND REFERENCED_TABLE_NAME = 'tingkat_pendidikan'
-      AND REFERENCED_COLUMN_NAME = 'id_pendidikan'
-);
-
-SET @fk_sql = IF(
-    @fk_exists = 0,
-    'ALTER TABLE mata_pelajaran
-       ADD CONSTRAINT fk_mata_pelajaran_tingkat_pendidikan
-       FOREIGN KEY (id_pendidikan)
-       REFERENCES tingkat_pendidikan(id_pendidikan)',
-    'SELECT ''Relasi mata_pelajaran ke tingkat_pendidikan sudah ada'' AS info'
-);
 CREATE TABLE IF NOT EXISTS keahlian (
     id_guru INT,
     id_mapel INT,
@@ -92,4 +75,30 @@ CREATE TABLE IF NOT EXISTS jadwal (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_kesediaan) REFERENCES jadwal_kesediaan(id_kesediaan) ON DELETE CASCADE,
     CONSTRAINT chk_jam_mengajar CHECK (jam_selesai > jam_mulai)
+);
+
+CREATE TABLE IF NOT EXISTS pendaftaran (
+    id_daftar INT AUTO_INCREMENT PRIMARY KEY,
+    id_murid INT NOT NULL
+    Foreign Key (id_murid) REFERENCES murid(id_murid) ON DELETE CASCADE
+);
+
+CREATE TABLE pendaftaran_item (
+    id_pendItem INT AUTO_INCREMENT PRIMARY KEY,
+    id_daftar INT NOT NULL,
+    id_jadwal INT NOT NULL,
+    id_mapel INT NOT NULL,
+    tanggal_mulai DATE NOT NULL,
+    tanggal_selesai DATE NOT NULL,
+    jam_mulai_les TIME NOT NULL,
+    jam_selesai_les TIME NOT NULL,
+    status ENUM('Mendatang', 'Selesai', 'Batal'),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    Foreign Key (id_daftar) REFERENCES pendaftaran(id_daftar) ON DELETE CASCADE,
+    Foreign Key (id_jadwal) REFERENCES jadwal(id_jadwal) ON DELETE CASCADE,
+    Foreign Key (id_mapel) REFERENCES mata_pelajaran(id_mapel) ON DELETE CASCADE,
+   
+    CONSTRAINT chk_tanggal_les CHECK (tanggal_selesai >= tanggal_mulai),  -- Constraints logika waktu transaksi
+    CONSTRAINT chk_jam_les CHECK (jam_selesai_les > jam_mulai_les)
 );
