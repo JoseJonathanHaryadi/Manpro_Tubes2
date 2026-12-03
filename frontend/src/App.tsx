@@ -15,7 +15,7 @@ import Register from "@/pages/Register";
 // import Kelas from "./pages/Kelas";
 // import RiwayatKelas from "./pages/RiwayatKelas";
 // import DashboardPage from "./pages/guru/DashboardPage";
-// import KetersediaanPage from "./pages/guru/KetersediaanPage";
+import KetersediaanPage from "./pages/guru/KetersediaanPage";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminLogin from "./pages/admin/AdminLogin";
@@ -23,7 +23,7 @@ import AdminLogin from "./pages/admin/AdminLogin";
 // import ManajemenGuru from "./pages/admin/ManajemenGuru";
 import { getRoleFromToken } from "@/lib/utils";
 import ManajemenPelajaran from "./pages/admin/ManajemenPelajaran";
-// import ManajemenKalender from "./pages/guru/ManajemenKalender";
+import ManajemenKalender from "./pages/guru/ManajemenKalender";
 // import DaftarBooking from "./pages/guru/DaftarBooking";
 
 const DashboardLayout = () => {
@@ -134,11 +134,11 @@ function App() {
             {/* <Route path="/guru" element={<DashboardPage />} /> */}
             <Route
               path="/guru/ketersediaan-jadwal"
-              // element={<KetersediaanPage />}
+              element={<KetersediaanPage />}
             />
             <Route
               path="/guru/manajemen-kalender"
-              // element={<ManajemenKalender />}
+              element={<ManajemenKalender />}
             />
             {/* <Route path="/guru/daftar-booking" element={<DaftarBooking />} /> */}
           </Route>
