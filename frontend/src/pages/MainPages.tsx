@@ -16,6 +16,7 @@ export default function MainPages() {
   }, []);
   const token = localStorage.getItem("token");
   const [jadwal, setJadwal] = useState<any[]>([]);
+  const [dashboardData, setDashboardData] = useState<any | null>(null);
   useEffect(() => {
     const fetchJadwal = async () => {
       try {
@@ -37,6 +38,32 @@ export default function MainPages() {
     };
     if (token) {
       fetchJadwal();
+    }
+  }, [token]);
+  useEffect(() => {
+    const fetchStatistik = async () => {
+      try {
+        const response = await fetch(
+          "http://localhost:3000/api/murid/dashboard",
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+        if (!response.ok) {
+          throw new Error("Gagal mengambil data dashboard");
+        }
+        const result = await response.json();
+        setDashboardData(result.data);
+      } catch (error) {
+        console.log(error);
+      }
+    };
+    if (token) {
+      fetchStatistik();
     }
   }, [token]);
   const urutanHari: { [key: string]: number } = {
@@ -103,7 +130,7 @@ export default function MainPages() {
               </h4>
               <p className="flex items-baseline gap-2">
                 <span className="font-extrabold md:text-2xl xl:text-3xl text-slate-800">
-                  42.5
+                  {dashboardData?.statistik?.total_jam_belajar ?? 0}
                 </span>
                 <span className="font-medium text-lg text-slate-500">jam</span>
               </p>
@@ -119,7 +146,7 @@ export default function MainPages() {
               </h4>
               <p className="flex items-baseline gap-2">
                 <span className="font-extrabold text-3xl text-slate-800">
-                  3
+                  {dashboardData?.statistik?.sesi_mendatang ?? 0}
                 </span>
                 <span className="font-medium text-lg text-slate-500">sesi</span>
               </p>
@@ -135,7 +162,7 @@ export default function MainPages() {
               </h4>
               <p className="flex items-baseline gap-2">
                 <span className="font-extrabold text-3xl text-slate-800">
-                  3
+                  {dashboardData?.statistik?.jumlah_mapel_diikuti ?? 0}
                 </span>
                 <span className="font-medium text-lg text-slate-500">
                   mata pelajaran

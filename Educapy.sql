@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS mata_pelajaran (
     id_mapel INT AUTO_INCREMENT PRIMARY KEY,
     id_pendidikan INT,
     nama VARCHAR(100) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     Foreign Key (id_pendidikan) REFERENCES tingkat_pendidikan(id_pendidikan)
 );
 
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS jadwal (
 
 CREATE TABLE IF NOT EXISTS pendaftaran (
     id_daftar INT AUTO_INCREMENT PRIMARY KEY,
-    id_murid INT NOT NULL
+    id_murid INT NOT NULL,
     Foreign Key (id_murid) REFERENCES murid(id_murid) ON DELETE CASCADE
 );
 
@@ -102,3 +102,5 @@ CREATE TABLE pendaftaran_item (
     CONSTRAINT chk_tanggal_les CHECK (tanggal_selesai >= tanggal_mulai),  -- Constraints logika waktu transaksi
     CONSTRAINT chk_jam_les CHECK (jam_selesai_les > jam_mulai_les)
 );
+
+

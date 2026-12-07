@@ -72,6 +72,140 @@ router.post("/guru", async (req, res) => {
     connection.release();
   }
 });
+router.put("/murid/:id", async (req, res) => {
+  const idMurid = Number(req.params.id);
+  const { nama, email, alamat, password, id_pendidikan } = req.body;
+
+  if (!idMurid || !nama || !email || !id_pendidikan) {
+    return res.status(400).json({ message: "Lengkapi data murid!" });
+  }
+
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const [muridRows] = await connection.query(
+      "SELECT id_user FROM user WHERE id_user = ? AND role = 'murid'",
+      [idMurid],
+    );
+
+    if (muridRows.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Akun murid tidak ditemukan." });
+    }
+
+    const [emailRows] = await connection.query(
+      "SELECT id_user FROM user WHERE email = ? AND id_user <> ?",
+      [email, idMurid],
+    );
+
+    if (emailRows.length > 0) {
+      await connection.rollback();
+      return res.status(409).json({ message: "Email sudah digunakan." });
+    }
+
+    if (password && password.trim()) {
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await connection.query(
+        "UPDATE user SET nama = ?, email = ?, alamat = ?, password = ? WHERE id_user = ?",
+        [nama, email, alamat || "", hashedPassword, idMurid],
+      );
+    } else {
+      await connection.query(
+        "UPDATE user SET nama = ?, email = ?, alamat = ? WHERE id_user = ?",
+        [nama, email, alamat || "", idMurid],
+      );
+    }
+
+    await connection.query(
+      "UPDATE murid SET id_pendidikan = ? WHERE id_murid = ?",
+      [id_pendidikan, idMurid],
+    );
+
+    await connection.commit();
+    res.status(200).json({ message: "Akun murid berhasil diperbarui." });
+  } catch (error) {
+    await connection.rollback();
+    console.error("Gagal memperbarui akun murid:", error);
+    res.status(500).json({ message: "Gagal memperbarui akun murid." });
+  } finally {
+    connection.release();
+  }
+});
+
+router.put("/guru/:id", async (req, res) => {
+  const idGuru = Number(req.params.id);
+  const { nama, email, alamat, password, pendidikan, keahlian } = req.body;
+
+  if (!idGuru || !nama || !email || !pendidikan || !Array.isArray(keahlian)) {
+    return res.status(400).json({ message: "Lengkapi data guru!" });
+  }
+
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const [guruRows] = await connection.query(
+      "SELECT id_user FROM user WHERE id_user = ? AND role = 'guru'",
+      [idGuru],
+    );
+
+    if (guruRows.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Akun guru tidak ditemukan." });
+    }
+
+    const [emailRows] = await connection.query(
+      "SELECT id_user FROM user WHERE email = ? AND id_user <> ?",
+      [email, idGuru],
+    );
+
+    if (emailRows.length > 0) {
+      await connection.rollback();
+      return res.status(409).json({ message: "Email sudah digunakan." });
+    }
+
+    if (password && password.trim()) {
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await connection.query(
+        "UPDATE user SET nama = ?, email = ?, alamat = ?, password = ? WHERE id_user = ?",
+        [nama, email, alamat || "", hashedPassword, idGuru],
+      );
+    } else {
+      await connection.query(
+        "UPDATE user SET nama = ?, email = ?, alamat = ? WHERE id_user = ?",
+        [nama, email, alamat || "", idGuru],
+      );
+    }
+
+    await connection.query(
+      "UPDATE guru SET pendidikan = ? WHERE id_guru = ?",
+      [pendidikan, idGuru],
+    );
+
+    await connection.query("DELETE FROM keahlian WHERE id_guru = ?", [idGuru]);
+
+    if (keahlian.length > 0) {
+      const keahlianRows = keahlian.map((idMapel) => [idGuru, idMapel]);
+      await connection.query(
+        "INSERT INTO keahlian (id_guru, id_mapel) VALUES ?",
+        [keahlianRows],
+      );
+    }
+
+    await connection.commit();
+    res.status(200).json({ message: "Akun guru berhasil diperbarui." });
+  } catch (error) {
+    await connection.rollback();
+    console.error("Gagal memperbarui akun guru:", error);
+    res.status(500).json({ message: "Gagal memperbarui akun guru." });
+  } finally {
+    connection.release();
+  }
+});
+
 // get method untuk mendapatkan statistik dashboard admin
 router.get("/dashboard", async (req, res) => {
   try {
@@ -306,14 +440,16 @@ router.get("/guru-terdaftar", async (req, res) => {
         u.id_user AS id,
         u.nama,
         u.email,
+        u.alamat,
         g.pendidikan,
-        GROUP_CONCAT(mp.nama SEPARATOR ', ') AS keahlian_mapel
+        GROUP_CONCAT(mp.nama SEPARATOR ', ') AS keahlian_mapel,
+        GROUP_CONCAT(k.id_mapel SEPARATOR ',') AS id_keahlian
       FROM user u
       JOIN guru g ON u.id_user = g.id_guru
       LEFT JOIN keahlian k ON g.id_guru = k.id_guru
       LEFT JOIN mata_pelajaran mp ON k.id_mapel = mp.id_mapel
       WHERE u.role = 'guru'
-      GROUP BY u.id_user, u.nama, u.email, g.pendidikan
+      GROUP BY u.id_user, u.nama, u.email, u.alamat, g.pendidikan
     `;
 
     const [results] = await db.query(query);
@@ -331,6 +467,9 @@ router.get("/murid-terdaftar", async (req, res) => {
         SELECT 
           u.id_user AS id,
           u.nama,
+          u.email,
+          u.alamat,
+          m.id_pendidikan,
           tp.tingkat,
           tp.jenjang,
           COUNT(pi.id_pendItem) AS jumlah_kelas
@@ -340,7 +479,7 @@ router.get("/murid-terdaftar", async (req, res) => {
         LEFT JOIN pendaftaran p ON m.id_murid = p.id_murid
         LEFT JOIN pendaftaran_item pi ON p.id_daftar = pi.id_daftar
         WHERE u.role = 'murid'
-        GROUP BY u.id_user, u.nama, tp.tingkat, tp.jenjang
+        GROUP BY u.id_user, u.nama, u.email, u.alamat, m.id_pendidikan, tp.tingkat, tp.jenjang
       `;
     const [results] = await db.query(query);
 

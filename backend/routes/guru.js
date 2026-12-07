@@ -1,4 +1,5 @@
 const express = require("express");
+const db = require("../config/db");
 const { verifyToken } = require("../middlewares/authMiddleware");
 const router = express.Router();
 

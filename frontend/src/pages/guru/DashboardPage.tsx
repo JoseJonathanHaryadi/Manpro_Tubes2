@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  GraduationCap,
   Timer,
-  CalendarClock,
   BookOpen,
   CirclePlus,
   Users,
   CheckCircle2,
   BellRing,
 } from "lucide-react";
+import { getNameFromToken } from "@/lib/utils";
 export default function MainPages() {
+  const namaGuru = getNameFromToken() || "Guru";
   const [dashboardData, setDashboardData] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState("");
@@ -84,7 +84,7 @@ export default function MainPages() {
         <div className="flex justify-between items-center bg-white border-[#DDE4E6] border rounded-2xl p-10">
           <div className="">
             <h1 className="text-[3.5rem] font-bold">
-              Selamat Datang, Pak/Bu {`Budi`}!
+              Selamat Datang, Pak/Bu {namaGuru}!
             </h1>
             <p className="text-[1.5rem] font-normal">
               Semoga hari ini penuh dengan semangat belajar!{" "}

@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from "react";
 import {
   ChevronRight,
   ChevronLeft,
-  ListFilter,
   Star,
   MoveRight,
   Calendar,
@@ -147,7 +146,7 @@ export default function Kelas() {
           {daftarGuru.map((guru) => (
             <div
               key={guru.id}
-              className="rounded-xl p-5 gap-6 bg-[#FFFF] flex flex-col max-w-xl shadow-md"
+              className="rounded-xl p-5 gap-6 bg-[#FFFF] flex flex-col max-w-xl min-w-0 shadow-md"
             >
               <div className="flex items-center justify-evenly gap-8">
                 <div className="rounded-full bg-[#A67C52]/10 w-12 h-12"></div>
@@ -160,11 +159,11 @@ export default function Kelas() {
                 </span>
               </div>
               {/* subject */}
-              <div className="flex items-center gap-4 p-3 border-b-2 border-[#C1C8BF]/30">
+              <div className="flex flex-wrap items-center gap-4 p-3 border-b-2 border-[#C1C8BF]/30 min-w-0">
                 {guru.mata_pelajaran.map((mapel: string, index: number) => (
                   <div
                     key={index}
-                    className="rounded-xl bg-[#C6E8C8]/30 text-[#406749] text-sm p-2 font-semibold capitalize"
+                    className="max-w-full whitespace-normal break-words rounded-xl bg-[#C6E8C8]/30 text-[#406749] text-sm p-2 font-semibold capitalize"
                   >
                     {mapel}
                   </div>

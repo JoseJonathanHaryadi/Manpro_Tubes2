@@ -27,13 +27,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Field, FieldGroup } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 
 // mendefinisikan tipe data sesuai query
 interface Murid {
   id: number | string;
   nama: string;
+  email: string;
+  alamat: string | null;
+  id_pendidikan: number;
   tingkat: string | number;
   jenjang: string;
   jumlah_kelas: number;
@@ -46,6 +49,16 @@ export default function ManajemenMurid() {
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
+    nama: "",
+    email: "",
+    password: "",
+    alamat: "",
+    jenjang: "",
+    tingkat: "",
+  });
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Murid | null>(null);
+  const [editFormData, setEditFormData] = useState({
     nama: "",
     email: "",
     password: "",
@@ -120,6 +133,85 @@ export default function ManajemenMurid() {
 
   const handleTingkatChange = (value: string) => {
     setFormData((prev) => ({ ...prev, tingkat: value }));
+  };
+
+  const listTingkatEdit = dataPendidikan
+    .filter((item) => item.jenjang === editFormData.jenjang)
+    .map((item) => item.tingkat);
+
+  const openEditDialog = (student: Murid) => {
+    setError("");
+    setEditingStudent(student);
+    setEditFormData({
+      nama: student.nama,
+      email: student.email,
+      password: "",
+      alamat: student.alamat || "",
+      jenjang: student.jenjang || "",
+      tingkat: String(student.tingkat || ""),
+    });
+    setIsEditOpen(true);
+  };
+
+  const handleEditInputChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const { name, value } = e.target;
+    setEditFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const selectedPendidikan = dataPendidikan.find(
+        (item) =>
+          item.jenjang === editFormData.jenjang &&
+          String(item.tingkat) === editFormData.tingkat,
+      );
+
+      if (!selectedPendidikan) {
+        throw new Error("Tingkat pendidikan tidak valid.");
+      }
+
+      const token = localStorage.getItem("token");
+      const response = await fetch(
+        `http://localhost:3000/api/admin/murid/${editingStudent.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            nama: editFormData.nama,
+            email: editFormData.email,
+            alamat: editFormData.alamat,
+            password: editFormData.password,
+            id_pendidikan: selectedPendidikan.id_pendidikan,
+          }),
+        },
+      );
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal memperbarui akun murid.");
+      }
+
+      alert("Akun murid berhasil diperbarui.");
+      setIsEditOpen(false);
+      setEditingStudent(null);
+      await fetchStudents();
+    } catch (err: any) {
+      setError(err.message);
+      alert("Error: " + err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -321,6 +413,118 @@ export default function ManajemenMurid() {
             </form>
           </DialogContent>
         </Dialog>
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+            <form onSubmit={handleEditSubmit}>
+              <DialogHeader>
+                <DialogTitle>Edit Akun Murid</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <Field>
+                  <Label htmlFor="edit-nama">Nama Lengkap</Label>
+                  <Input
+                    id="edit-nama"
+                    name="nama"
+                    value={editFormData.nama}
+                    onChange={handleEditInputChange}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-email">Email</Label>
+                  <Input
+                    id="edit-email"
+                    name="email"
+                    type="email"
+                    value={editFormData.email}
+                    onChange={handleEditInputChange}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-password">Password Baru</Label>
+                  <Input
+                    id="edit-password"
+                    name="password"
+                    type="password"
+                    value={editFormData.password}
+                    onChange={handleEditInputChange}
+                    placeholder="Kosongkan jika tidak ingin mengganti"
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-alamat">Alamat</Label>
+                  <Input
+                    id="edit-alamat"
+                    name="alamat"
+                    value={editFormData.alamat}
+                    onChange={handleEditInputChange}
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-jenjang">Jenjang</Label>
+                  <Select
+                    value={editFormData.jenjang}
+                    onValueChange={(value) =>
+                      setEditFormData((prev) => ({
+                        ...prev,
+                        jenjang: value,
+                        tingkat: "",
+                      }))
+                    }
+                  >
+                    <SelectTrigger id="edit-jenjang" className="w-full">
+                      <SelectValue placeholder="Pilih Jenjang" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {listJenjang.map((jenjang) => (
+                        <SelectItem key={jenjang} value={jenjang}>
+                          {jenjang}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-tingkat">Tingkat</Label>
+                  <Select
+                    value={editFormData.tingkat}
+                    onValueChange={(value) =>
+                      setEditFormData((prev) => ({ ...prev, tingkat: value }))
+                    }
+                    disabled={!editFormData.jenjang}
+                  >
+                    <SelectTrigger id="edit-tingkat" className="w-full">
+                      <SelectValue placeholder="Pilih Tingkat" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {listTingkatEdit.map((tingkat) => (
+                        <SelectItem key={tingkat} value={String(tingkat)}>
+                          Kelas {tingkat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              {error && (
+                <p className="text-sm font-bold text-red-500">{error}</p>
+              )}
+              <DialogFooter className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Toolbar */}
@@ -392,7 +596,12 @@ export default function ManajemenMurid() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" size="icon" title="Edit Data">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        title="Edit Data"
+                        onClick={() => openEditDialog(student)}
+                      >
                         <Edit className="h-4 w-4 text-slate-600" />
                       </Button>
                       <Button variant="outline" size="icon" title="Hapus Data">

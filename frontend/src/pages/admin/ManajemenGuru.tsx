@@ -30,7 +30,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldGroup } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -50,8 +50,10 @@ interface Guru {
   id: number;
   nama: string;
   email: string;
+  alamat: string | null;
   pendidikan: string;
   keahlian_mapel: string | null;
+  id_keahlian: string | null;
 }
 
 export default function ManajemenGuru() {
@@ -70,6 +72,16 @@ export default function ManajemenGuru() {
 
   const [dataKeahlian, setDataKeahlian] = useState<any[]>([]);
   const [selectedKeahlian, setSelectedKeahlian] = useState<number[]>([]);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingTeacher, setEditingTeacher] = useState<Guru | null>(null);
+  const [editFormData, setEditFormData] = useState({
+    nama: "",
+    email: "",
+    password: "",
+    alamat: "",
+    pendidikan: "",
+  });
+  const [editKeahlian, setEditKeahlian] = useState<number[]>([]);
 
   const toggleKeahlian = (id: number) => {
     setSelectedKeahlian((prev) =>
@@ -77,9 +89,79 @@ export default function ManajemenGuru() {
     );
   };
 
+  const toggleEditKeahlian = (id: number) => {
+    setEditKeahlian((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const openEditDialog = (teacher: Guru) => {
+    setError("");
+    setEditingTeacher(teacher);
+    setEditFormData({
+      nama: teacher.nama,
+      email: teacher.email,
+      password: "",
+      alamat: teacher.alamat || "",
+      pendidikan: teacher.pendidikan || "",
+    });
+    setEditKeahlian(
+      teacher.id_keahlian
+        ? teacher.id_keahlian.split(",").map((id) => Number(id))
+        : [],
+    );
+    setIsEditOpen(true);
+  };
+
+  const handleEditInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setEditFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTeacher) return;
+
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(
+        `http://localhost:3000/api/admin/guru/${editingTeacher.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            ...editFormData,
+            keahlian: editKeahlian,
+          }),
+        },
+      );
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal memperbarui akun guru.");
+      }
+
+      alert("Akun guru berhasil diperbarui.");
+      setIsEditOpen(false);
+      setEditingTeacher(null);
+      await fetchTeachers();
+    } catch (err: any) {
+      setError(err.message);
+      alert("Error: " + err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const fetchTeachers = async () => {
@@ -353,6 +435,142 @@ export default function ManajemenGuru() {
             </form>
           </DialogContent>
         </Dialog>
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+            <form onSubmit={handleEditSubmit}>
+              <DialogHeader>
+                <DialogTitle>Edit Akun Guru</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <Field>
+                  <Label htmlFor="edit-guru-nama">Nama Lengkap</Label>
+                  <Input
+                    id="edit-guru-nama"
+                    name="nama"
+                    value={editFormData.nama}
+                    onChange={handleEditInputChange}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-guru-email">Email</Label>
+                  <Input
+                    id="edit-guru-email"
+                    name="email"
+                    type="email"
+                    value={editFormData.email}
+                    onChange={handleEditInputChange}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-guru-password">Password Baru</Label>
+                  <Input
+                    id="edit-guru-password"
+                    name="password"
+                    type="password"
+                    value={editFormData.password}
+                    onChange={handleEditInputChange}
+                    placeholder="Kosongkan jika tidak ingin mengganti"
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-guru-alamat">Alamat</Label>
+                  <Input
+                    id="edit-guru-alamat"
+                    name="alamat"
+                    value={editFormData.alamat}
+                    onChange={handleEditInputChange}
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-guru-pendidikan">Pendidikan</Label>
+                  <Input
+                    id="edit-guru-pendidikan"
+                    name="pendidikan"
+                    value={editFormData.pendidikan}
+                    onChange={handleEditInputChange}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <Label htmlFor="edit-guru-keahlian">Keahlian</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        className="w-full justify-between h-auto min-h-10 px-3 py-2 text-left font-normal"
+                      >
+                        <div className="flex flex-wrap gap-1">
+                          {editKeahlian.length > 0 ? (
+                            editKeahlian.map((id) => (
+                              <Badge
+                                key={id}
+                                variant="secondary"
+                                className="font-normal"
+                              >
+                                {dataKeahlian.find((item) => item.id === id)
+                                  ?.nama || `Mapel ${id}`}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-muted-foreground">
+                              Pilih keahlian...
+                            </span>
+                          )}
+                        </div>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-full p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Cari mata pelajaran..." />
+                        <CommandEmpty>Mapel tidak ditemukan.</CommandEmpty>
+                        <CommandList>
+                          <CommandGroup>
+                            {dataKeahlian.map((item) => (
+                              <CommandItem
+                                key={item.id}
+                                onSelect={() => toggleEditKeahlian(item.id)}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    editKeahlian.includes(item.id)
+                                      ? "opacity-100"
+                                      : "opacity-0",
+                                  )}
+                                />
+                                {item.nama}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </Field>
+              </div>
+              {error && (
+                <p className="text-sm font-bold text-red-500">{error}</p>
+              )}
+              <DialogFooter className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Toolbar */}
@@ -432,7 +650,12 @@ export default function ManajemenGuru() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" size="icon" title="Edit Data">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        title="Edit Data"
+                        onClick={() => openEditDialog(teacher)}
+                      >
                         <Edit className="h-4 w-4 text-slate-600" />
                       </Button>
                       <Button variant="outline" size="icon" title="Hapus Data">

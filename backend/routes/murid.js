@@ -57,7 +57,7 @@ router.get("/cari-pengganti", async (req, res) => {
   const { mapel, hari, jamMulai, jamSelesai, mulai, selesai } = req.query;
 
   const query = `
-    SELECT 
+    SELECT DISTINCT
       u.Id_user AS id, 
       u.nama, 
       j.id_jadwal, 
@@ -76,7 +76,6 @@ router.get("/cari-pengganti", async (req, res) => {
       AND j.jam_selesai >= ?
       AND jk.tanggal_awal_bersedia <= ? 
       AND jk.tanggal_akhir_bersedia >= ?
-    GROUP BY u.Id_user
   `;
   try {
     // simpan data yang diisi murid ke array
@@ -268,6 +267,169 @@ router.get("/riwayat-kelas", verifyToken, async (req, res) => {
     return res
       .status(500)
       .json({ error: "Gagal mengambil data riwayat kelas" });
+  }
+});
+router.get("/dashboard", verifyToken, async (req, res) => {
+  const id_murid = req.user.id_user;
+
+  // Baris pendaftaran untuk menghitung jam dan mapel
+  const sqlStatistik = `
+    SELECT
+      pi.id_mapel,
+      pi.status,
+      pi.jam_mulai_les,
+      pi.jam_selesai_les,
+      pi.tanggal_mulai,
+      pi.tanggal_selesai
+    FROM pendaftaran p
+    JOIN pendaftaran_item pi ON pi.id_daftar = p.id_daftar
+    WHERE p.id_murid = ?
+      AND pi.status NOT IN ('Batal', 'Dibatalkan')
+  `;
+
+  // Kelas yang kontraknya beririsan dengan 7 hari ke depan
+  const sqlJadwal = `
+    SELECT
+      pi.id_penditem,
+      pi.id_mapel,
+      pi.tanggal_mulai,
+      pi.tanggal_selesai,
+      pi.jam_mulai_les,
+      pi.jam_selesai_les,
+      pi.status,
+      j.hari_mengajar,
+      mp.nama AS nama_mapel,
+      tp.jenjang,
+      tp.tingkat,
+      u.nama AS nama_guru
+    FROM pendaftaran p
+    JOIN pendaftaran_item pi ON pi.id_daftar = p.id_daftar
+    JOIN jadwal j ON j.id_jadwal = pi.id_jadwal
+    JOIN jadwal_kesediaan jk ON jk.id_kesediaan = j.id_kesediaan
+    JOIN guru g ON g.id_guru = jk.id_guru
+    JOIN user u ON u.id_user = g.id_guru
+    JOIN mata_pelajaran mp ON mp.id_mapel = pi.id_mapel
+    JOIN tingkat_pendidikan tp ON tp.id_pendidikan = mp.id_pendidikan
+    WHERE p.id_murid = ?
+      AND pi.status NOT IN ('Batal', 'Dibatalkan')
+      AND pi.tanggal_mulai <= DATE_ADD(CURDATE(), INTERVAL 6 DAY)
+      AND pi.tanggal_selesai >= CURDATE()
+    ORDER BY pi.jam_mulai_les
+  `;
+
+  const formatTanggal = (value) => {
+    if (value instanceof Date) {
+      return value.toISOString().slice(0, 10);
+    }
+    return String(value).slice(0, 10);
+  };
+
+  const formatTanggalLokal = (date) => {
+    const tahun = date.getFullYear();
+    const bulan = String(date.getMonth() + 1).padStart(2, "0");
+    const hari = String(date.getDate()).padStart(2, "0");
+    return `${tahun}-${bulan}-${hari}`;
+  };
+
+  const durasiJam = (mulai, selesai) => {
+    const keMenit = (waktu) => {
+      const [jam, menit] = String(waktu).split(":").map(Number);
+      return jam * 60 + menit;
+    };
+
+    return (keMenit(selesai) - keMenit(mulai)) / 60;
+  };
+
+  try {
+    const [[statistikRows], [jadwalRows]] = await Promise.all([
+      db.query(sqlStatistik, [id_murid]),
+      db.query(sqlJadwal, [id_murid]),
+    ]);
+
+    // Total jam dari item yang statusnya Selesai.
+    // Mapel dihitung unik dari kontrak yang masih aktif hari ini.
+    let total_jam_belajar = 0;
+    const mapelAktif = new Set();
+    const namaHari = [
+      "MINGGU",
+      "SENIN",
+      "SELASA",
+      "RABU",
+      "KAMIS",
+      "JUMAT",
+      "SABTU",
+    ];
+
+    for (const item of statistikRows) {
+      if (item.status === "Selesai") {
+        total_jam_belajar += durasiJam(
+          item.jam_mulai_les,
+          item.jam_selesai_les,
+        );
+      }
+
+      const mulai = formatTanggal(item.tanggal_mulai);
+      const selesai = formatTanggal(item.tanggal_selesai);
+      const hariIni = formatTanggalLokal(new Date());
+
+      if (selesai >= hariIni) {
+        mapelAktif.add(item.id_mapel);
+      }
+    }
+
+    // Ubah kontrak berulang menjadi sesi yang jatuh dalam 7 hari ke depan.
+    const jadwal_minggu_ini = [];
+    const hariIni = new Date();
+    hariIni.setHours(0, 0, 0, 0);
+
+    for (let offset = 0; offset < 7; offset++) {
+      const tanggal = new Date(hariIni);
+      tanggal.setDate(hariIni.getDate() + offset);
+
+      const tanggalString = formatTanggalLokal(tanggal);
+      const hariString = namaHari[tanggal.getDay()];
+
+      for (const item of jadwalRows) {
+        const mulai = formatTanggal(item.tanggal_mulai);
+        const selesai = formatTanggal(item.tanggal_selesai);
+
+        if (
+          item.hari_mengajar.toUpperCase() === hariString &&
+          tanggalString >= mulai &&
+          tanggalString <= selesai
+        ) {
+          jadwal_minggu_ini.push({
+            id_penditem: item.id_penditem,
+            tanggal: tanggalString,
+            hari: item.hari_mengajar,
+            waktu: `${String(item.jam_mulai_les).slice(0, 5)} - ${String(item.jam_selesai_les).slice(0, 5)}`,
+            mapel: item.nama_mapel,
+            guru: item.nama_guru,
+            deskripsi_kelas: `Kelas ${item.tingkat} ${item.jenjang}`,
+            status: item.status,
+          });
+        }
+      }
+    }
+
+    const dashboardData = {
+      statistik: {
+        total_jam_belajar: Number(total_jam_belajar.toFixed(1)),
+        sesi_mendatang: jadwal_minggu_ini.length,
+        jumlah_mapel_diikuti: mapelAktif.size,
+      },
+      jadwal_minggu_ini,
+    };
+
+    res.status(200).json({
+      status: "success",
+      data: dashboardData,
+    });
+  } catch (error) {
+    console.error("Gagal mengambil data dashboard murid:", error);
+    res.status(500).json({
+      message: "Gagal mengambil data dashboard murid",
+    });
   }
 });
 module.exports = router;
